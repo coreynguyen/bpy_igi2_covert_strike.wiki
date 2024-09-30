@@ -35,6 +35,11 @@ Welcome to the IGI2 Covert Strike MEF (Mesh Exported File) File Format Documenta
   - [MecoMesh_t](#mecomesh_t)
   - [MecoMeshChunk_t](#mecomeshchunk_t)
   - [Other Structures](#other-structures)
+- [IRES Image Resource Format](#ires-image-resource-format)
+  - [RES File Header](#res-file-header)
+  - [Chunks in RES File](#chunks-in-res-file)
+    - [NAME Chunk](#name-chunk)
+    - [BODY Chunk](#body-chunk)
 - [Example MEF File Parsing](#example-mef-file-parsing)
 - [Additional Resources](#additional-resources)
 
@@ -507,7 +512,63 @@ The structured format ensures that developers can parse and utilize the data eff
 
 ---
 
+## IRES Image Resource Format
 
+### RES File Header
+The `.res` file begins with a header providing basic information about the file. The table below details the structure of the header.
+
+| Offset (bytes) | Data Type       | Variable   | Description                                                                 |
+|----------------|-----------------|------------|-----------------------------------------------------------------------------|
+| 0              | `uint32_t`      | `magic`    | Magic number `0x46464C49` ('ILFF'), identifying the "Inner Loop File Format" |
+| 4              | `uint32_t`      | `filesize` | Total file size in bytes, excluding the 4-byte `magic` field                |
+| 8              | `uint32_t`      | `alignment`| Alignment value, typically `4` bytes (default: 4)                           |
+| 12             | `uint32_t`      | `reserved` | Reserved for future use, usually `0`                                       |
+| 16             | `uint32_t`      | `res_type` | Resource type identifier `0x53455249` ('IRES'), indicating an image resource |
+
+### Chunks in RES File
+After the header, the `.res` file contains multiple chunks. Each chunk has a standard structure followed by a variable-length buffer containing the chunk data.
+
+| Offset (bytes) | Data Type       | Variable     | Description                                                                        |
+|----------------|-----------------|--------------|------------------------------------------------------------------------------------|
+| 0              | `uint32_t`      | `type`       | Type identifier of the chunk (e.g., 'NAME', 'BODY')                               |
+| 4              | `uint32_t`      | `buffer_size`| Size of the buffer containing the chunk data (in bytes)                            |
+| 8              | `uint32_t`      | `alignment`  | Alignment value, usually `4` bytes (default: 4)                                    |
+| 12             | `uint32_t`      | `chunk_size` | Size of the chunk data (in bytes); not always used for skipping                    |
+| 16             | `uint8_t[]`     | `buffer`     | Chunk data buffer, of size `buffer_size`                                           |
+
+To properly skip a chunk, use the formula: `(buffer_size + 16)` aligned by the `alignment` value.
+
+#### NAME Chunk
+The `NAME` chunk contains a null-terminated string representing the name or path of the resource.
+
+| Offset (bytes) | Data Type       | Variable | Description                                                           |
+|----------------|-----------------|----------|-----------------------------------------------------------------------|
+| 0              | `char[]`        | `name`   | Null-terminated string specifying the resource's name or file path     |
+
+#### BODY Chunk
+The `BODY` chunk contains image data and metadata. The exact image data format is determined by the metadata fields within the chunk.
+
+| Offset (bytes) | Data Type       | Variable    | Description                                                               |
+|----------------|-----------------|-------------|---------------------------------------------------------------------------|
+| 0              | `uint32_t`      | `type`      | Image type identifier, typically `0x504F4F4C` ('LOOP')                    |
+| 4              | `uint32_t`      | `unk1`      | Unknown field (possibly image format/type information)                    |
+| 8              | `uint32_t`      | `unk2`      | Unknown field, often observed as `67`                                     |
+| 12             | `uint32_t`      | `unk3`      | Unknown field, usually `0`                                                |
+| 16             | `uint32_t`      | `unk4`      | Unknown field, usually `0`                                                |
+| 20             | `uint16_t`      | `mip_count` | Number of mip levels (often `5`)                                          |
+| 22             | `uint16_t`      | `width_1`   | First width field of the image (in pixels)                                |
+| 24             | `uint16_t`      | `height_1`  | First height field of the image (in pixels)                               |
+| 26             | `uint16_t`      | `width_2`   | Second width field of the image (in pixels)                               |
+| 28             | `uint16_t`      | `height_2`  | Second height field of the image (in pixels)                              |
+| 30             | `uint16_t`      | `unk5`      | Unknown field, often observed as `4`                                      |
+| 32             | `uint8_t[]`     | `image_data`| Raw image data; typically in 32-bit per pixel format (BGRA, 8 bits each) |
+
+### Notes on Parsing a RES File
+- **Skipping Chunks**: To skip over a chunk, use `(buffer_size + 16)`, then align to the next boundary according to the `alignment`.
+- **Image Data**: The image data in the `BODY` chunk typically uses a 32-bit BGRA format. The dimensions are usually determined by `width_1` and `height_1`.
+- **Unknown Fields**: Some fields in the `BODY` chunk, such as `unk1`, `unk2`, `unk3`, `unk4`, and `unk5`, may require further investigation to fully understand their meaning.
+
+---
 
 ### Additional Resources
 
